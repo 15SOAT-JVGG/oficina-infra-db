@@ -116,9 +116,9 @@ flowchart LR
 | `backup_retention_period` | `1` (`7` em produção) | Dias de retenção de backup. |
 
 Outputs de OS legados permanecem (`db_endpoint`, `db_address`, `db_port`, `db_name`, `db_username`, URLs e SG).
-Novos outputs explícitos: `os_db_*`, `billing_db_*` e `execution_dynamodb_table_names`. Os outputs mostram nomes e
-endereços, nunca senhas. Atualize os deploys das aplicações para consumir os outputs de Billing e Execution antes
-de habilitar esses serviços no ambiente.
+Novos outputs explícitos neste state: `os_db_*` e `billing_db_*`. Os nomes das tabelas (`execution_table_names`)
+saem do state separado `oficina-infra-dynamo`. Os outputs mostram nomes e endereços, nunca senhas. Atualize os deploys
+das aplicações para consumir os outputs corretos antes de habilitar os serviços no ambiente.
 
 ## Pré-requisitos (uma vez)
 
