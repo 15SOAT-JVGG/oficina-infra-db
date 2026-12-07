@@ -148,3 +148,49 @@ jobs:
 
       - name: Outputs
         run: terraform output -no-color >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish non-secret Billing database contract
+        env:
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          DATABASE_ENVIRONMENT: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || github.ref_name }}
+        run: |
+          set -euo pipefail
+          : "${TF_STATE_BUCKET:?TF_STATE_BUCKET ausente}"
+          contract_file="$RUNNER_TEMP/billing-database.json"
+          jq -n \
+            --arg environment "$DATABASE_ENVIRONMENT" \
+            --arg host "$(terraform output -raw billing_db_address)" \
+            --arg port "$(terraform output -raw billing_db_port)" \
+            --arg database "$(terraform output -raw billing_db_name)" \
+            --arg username "$(terraform output -raw billing_db_username)" \
+            '{contract_version:1,environment:$environment,postgres:{host:$host,port:($port|tonumber),database:$database,username:$username}}' \
+            > "$contract_file"
+          aws s3 cp "$contract_file" \
+            "s3://$TF_STATE_BUCKET/oficina/config/v1/$DATABASE_ENVIRONMENT/billing-database.json" \
+            --region "$AWS_REGION" \
+            --content-type application/json \
+            --only-show-errors
+          echo "Billing database contract published for $DATABASE_ENVIRONMENT."
+
+      - name: Publish non-secret Billing database contract
+        env:
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          DATABASE_ENVIRONMENT: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || github.ref_name }}
+        run: |
+          set -euo pipefail
+          : "${TF_STATE_BUCKET:?TF_STATE_BUCKET ausente}"
+          contract_file="$RUNNER_TEMP/billing-database.json"
+          jq -n \
+            --arg environment "$DATABASE_ENVIRONMENT" \
+            --arg host "$(terraform output -raw billing_db_address)" \
+            --arg port "$(terraform output -raw billing_db_port)" \
+            --arg database "$(terraform output -raw billing_db_name)" \
+            --arg username "$(terraform output -raw billing_db_username)" \
+            '{contract_version:1,environment:$environment,postgres:{host:$host,port:($port|tonumber),database:$database,username:$username}}' \
+            > "$contract_file"
+          aws s3 cp "$contract_file" \
+            "s3://$TF_STATE_BUCKET/oficina/config/v1/$DATABASE_ENVIRONMENT/billing-database.json" \
+            --region "$AWS_REGION" \
+            --content-type application/json \
+            --only-show-errors
+          echo "Billing database contract published for $DATABASE_ENVIRONMENT."

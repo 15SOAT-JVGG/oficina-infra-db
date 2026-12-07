@@ -120,6 +120,13 @@ Novos outputs explícitos neste state: `os_db_*` e `billing_db_*`. Os nomes das 
 saem do state separado `oficina-infra-dynamo`. Os outputs mostram nomes e endereços, nunca senhas. Atualize os deploys
 das aplicações para consumir os outputs corretos antes de habilitar os serviços no ambiente.
 
+Após o apply em homolog ou production, o workflow publica o contrato não sensível do Billing em
+`s3://$TF_STATE_BUCKET/oficina/config/v1/<ambiente>/billing-database.json` (versão, ambiente, host, porta,
+database e username). O contrato não contém senha. O workflow de deploy do Billing lê esse objeto e injeta os
+valores no Pod; mantenha `BILLING_DB_PASSWORD` igual nos GitHub Environments deste repositório e de
+`oficina-billing`. O deploy precisa de `s3:GetObject` nesse caminho e falha antes de aplicar manifests se o contrato
+estiver ausente ou pertencer a outro ambiente.
+
 ## Pré-requisitos (uma vez)
 
 1. Criar manualmente um bucket S3 (nome único) para o state, com versionamento habilitado.
