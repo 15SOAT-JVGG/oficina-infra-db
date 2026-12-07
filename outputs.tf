@@ -57,3 +57,53 @@ output "security_group_id" {
   description = "Security group do banco."
   value       = aws_security_group.database.id
 }
+
+output "os_db_address" {
+  description = "Host do PostgreSQL exclusivo de OS (alias explícito do output legado db_address)."
+  value       = aws_db_instance.database.address
+}
+
+output "os_db_port" {
+  description = "Porta do PostgreSQL de OS."
+  value       = aws_db_instance.database.port
+}
+
+output "os_db_name" {
+  description = "Database PostgreSQL de OS."
+  value       = aws_db_instance.database.db_name
+}
+
+output "os_db_username" {
+  description = "Usuário administrador do PostgreSQL de OS."
+  value       = aws_db_instance.database.username
+}
+
+output "os_db_security_group_id" {
+  description = "Security group exclusivo da instância PostgreSQL de OS."
+  value       = aws_security_group.database.id
+}
+
+output "billing_db_address" {
+  description = "Host do PostgreSQL exclusivo de Billing."
+  value       = aws_db_instance.billing.address
+}
+
+output "billing_db_port" {
+  description = "Porta do PostgreSQL de Billing."
+  value       = aws_db_instance.billing.port
+}
+
+output "billing_db_name" {
+  description = "Database PostgreSQL de Billing."
+  value       = aws_db_instance.billing.db_name
+}
+
+output "billing_db_username" {
+  description = "Usuário administrador do PostgreSQL de Billing."
+  value       = aws_db_instance.billing.username
+}
+
+output "billing_db_security_group_id" {
+  description = "Security group exclusivo da instância PostgreSQL de Billing."
+  value       = aws_security_group.billing_database.id
+}

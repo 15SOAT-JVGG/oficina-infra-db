@@ -11,13 +11,14 @@
 O runtime depende do Learner Lab ativo; documentos, código e vídeo permanecem disponíveis após o encerramento.
 
 
-Infraestrutura do banco de dados gerenciado da **Oficina Mecânica** (FIAP 16SOAT — Tech Challenge Fase 3),
-provisionada com Terraform: uma instância **Amazon RDS for PostgreSQL 16** por ambiente.
+Infraestrutura SQL da **Oficina Mecânica** (FIAP 16SOAT), provisionada com Terraform: PostgreSQLs separados
+para OS e Billing. As tabelas DynamoDB do Execution permanecem sob ownership único do repositório `oficina-infra-dynamo`.
 
 ## Tecnologias
 
 - Terraform `>= 1.10` e provider AWS `~> 5.80`
 - Amazon RDS (PostgreSQL 16, `db.t3.micro`, storage `gp3` criptografado)
+- Backups automáticos do RDS e criptografia de armazenamento
 - State remoto em S3 com lock nativo (`use_lockfile`), sem DynamoDB
 - GitHub Actions para validação, plan e apply
 
@@ -36,20 +37,69 @@ PR `homolog` → `production` (apply em produção).
 
 | Recurso | Descrição |
 |---|---|
-| `aws_security_group` + regra de ingress | Libera a porta 5432 apenas para o CIDR da VPC (pods do EKS e Lambda). |
-| `aws_db_subnet_group` | Subnets da VPC padrão. |
-| `aws_db_instance` | PostgreSQL 16, privado (`publicly_accessible = false`), `oficina-<ambiente>`. |
+| `aws_security_group` + regra de ingress | Security groups separados para OS e Billing; ambos aceitam 5432 do CIDR da VPC padrão. |
+| `aws_db_subnet_group` | Subnets da VPC padrão disponíveis no ambiente. |
+| `aws_db_instance.database` | PostgreSQL 16 de OS, privado (`publicly_accessible = false`), endereço Terraform preservado para manter o state legado. |
+| `aws_db_instance.billing` | PostgreSQL 16 separado e privado para Billing, com database e usuário próprios. |
+| State `oficina-infra-dynamo/<ambiente>` | Ownership separado das tabelas DynamoDB de Execution, evitando declarar os mesmos recursos em dois states. |
 
-Decisões específicas do AWS Academy / Learner Lab: usa a VPC padrão (compartilhada com o EKS e a Lambda), não cria
-roles/IAM, e Multi-AZ fica desabilitado para reduzir custo.
+### Ownership e limites de isolamento
+
+O repositório `oficina-infra-db` é o único dono dos dois RDS. O repositório `oficina-infra-dynamo` permanece o
+único dono das tabelas DynamoDB do Execution e do state `oficina-infra-dynamo/<ambiente>/terraform.tfstate`.
+Os repositórios de aplicação consomem outputs e não devem declarar esses mesmos recursos. O endereço Terraform
+existente `aws_db_instance.database` continua sendo o banco de OS para evitar recriação/migração de state.
+
+Os PostgreSQL são instâncias distintas e, portanto, têm endpoints, usuários administradores e security groups
+separados. Escolhi instâncias separadas em vez de databases no mesmo servidor para manter uma fronteira de falha e
+de conectividade por serviço. Isso acrescenta uma instância `db.t3.micro` por ambiente e precisa caber nas cotas e
+no custo do Learner Lab antes do apply. Para compatibilidade com os environments existentes, `billing_db_password` pode temporariamente usar
+`DB_PASSWORD` como fallback. Antes de aplicar a nova instância, configure uma secret `BILLING_DB_PASSWORD`
+independente nos GitHub Environments `homolog` e `production`; o pipeline atual aceita `TF_VAR_billing_db_password`
+quando essa secret estiver disponível. As credenciais são segredos operacionais e nunca são outputs.
+
+O isolamento de rede ainda permite conexões de qualquer workload na VPC padrão. Esta configuração não implementa
+identidades IAM independentes por serviço: os pods hoje usam a identidade AWS existente do cluster e o Learner Lab
+precisa ser validado para IAM Roles for Service Accounts/Pod Identity e policies por tabela (issues
+[`oficina-infra-k8s#51`](https://github.com/15SOAT-JVGG/oficina-infra-k8s/issues/51) e
+[`oficina-infra-k8s#55`](https://github.com/15SOAT-JVGG/oficina-infra-k8s/issues/55)). Assim, os recursos aqui
+criados não provam ainda que um workload OS/Billing não consiga chamar DynamoDB ou que um serviço não alcance o
+endpoint do outro Postgres. Não marque o critério de isolamento IAM como atendido até haver roles próprias e testes
+negativos no ambiente.
+
+O backup automático do RDS usa a retenção do ambiente (`1` dia por padrão, `7` em produção). Restore ainda precisa
+ser ensaiado, assim como seed de massa sintética para reconstrução do ambiente; não existe evidência de restore/seed
+nesta mudança. O desenho de PK/GSI/TTL, PITR das tabelas e respectivas permissões ficam no repositório
+`oficina-infra-dynamo`, onde o state atual já possui a tabela de estoque.
+
+### Pendências da issue #9
+
+- Configurar uma role IAM exclusiva para Execution, policies limitadas às quatro tabelas e roles independentes para
+  OS/Billing; validar que o Learner Lab e a configuração de workload identity do EKS permitem isso. Depois, rodar
+  testes negativos de acesso entre serviços.
+- Substituir as regras de ingresso por CIDRs/security groups dos workloads específicos, depois de confirmar a
+  topologia e os security groups atuais do EKS e Lambda.
+- Ligar os deploys do serviço Billing aos outputs `billing_db_*` e manter os deploys do Execution consumindo as
+  tabelas gerenciadas por `oficina-infra-dynamo`; configurar `BILLING_DB_PASSWORD` independente nos environments.
+- Criar e executar seed sintético por serviço, testar concorrência/deduplicação em AWS e ensaiar restore de RDS e
+  DynamoDB com evidência registrada.
+- Definir retenção de inbox/outbox e desenhar a consulta pendente da outbox em volume antes de habilitar TTL ou GSI.
+- Rodar o plano Terraform com credentials/state reais e conferir que ele preserva o RDS existente antes de qualquer
+  apply.
+
+Limites do AWS Academy / Learner Lab: VPC padrão compartilhada com EKS e Lambda, sem roles IAM próprias comprovadas,
+Multi-AZ desabilitado por custo e cotas do Lab. O plano da nova instância Billing e as permissões de DynamoDB/PITR
+precisam ser confirmados no Learner Lab antes de aplicar.
 
 ```mermaid
 flowchart LR
     subgraph VPC["VPC padrão (us-east-1)"]
-        EKS["EKS<br/>oficina-app"] -->|5432| RDS[("RDS PostgreSQL 16<br/>oficina-ambiente")]
-        LAMBDA["Lambda<br/>oficina-lambda-auth"] -->|5432| RDS
+        EKS["EKS<br/>OS"] -->|5432| OS[("RDS PostgreSQL OS")]
+        EKS -->|5432| BILLING[("RDS PostgreSQL Billing")]
+        LAMBDA["Lambda auth"] -->|5432 legado| OS
     end
-    GH["GitHub Actions"] -->|terraform apply| RDS
+    GH["GitHub Actions"] -->|terraform apply| OS
+    GH -->|terraform apply| BILLING
     GH -->|state + lock| S3[("S3 backend")]
 ```
 
@@ -59,12 +109,16 @@ flowchart LR
 |---|---|---|
 | `environment` | — | `homolog` ou `production` (definida em `envs/*.tfvars`). |
 | `db_password` | — | **Sensível.** Vem de `TF_VAR_db_password`; nunca versionada. |
-| `db_name` / `db_username` | `oficina` / `oficina_admin` | Database e usuário administrador. |
+| `db_name` / `db_username` | `oficina` / `oficina_admin` | Database e usuário administrador de OS (nomes legados mantidos). |
+| `billing_db_name` / `billing_db_username` | `oficina_billing` / `billing_admin` | Database e usuário administrador de Billing. |
+| `billing_db_password` | `null` | **Sensível.** Use uma secret independente `BILLING_DB_PASSWORD` nos Environments; fallback temporário é `DB_PASSWORD`. |
 | `db_instance_class` | `db.t3.micro` | Classe da instância. |
 | `backup_retention_period` | `1` (`7` em produção) | Dias de retenção de backup. |
 
-Outputs relevantes: `db_endpoint`, `jdbc_url`, `reactive_url`, `vpc_id`, `subnet_ids`, `security_group_id`
-(consumidos por `oficina-infra-k8s` e `oficina-lambda-auth`).
+Outputs de OS legados permanecem (`db_endpoint`, `db_address`, `db_port`, `db_name`, `db_username`, URLs e SG).
+Novos outputs explícitos: `os_db_*`, `billing_db_*` e `execution_dynamodb_table_names`. Os outputs mostram nomes e
+endereços, nunca senhas. Atualize os deploys das aplicações para consumir os outputs de Billing e Execution antes
+de habilitar esses serviços no ambiente.
 
 ## Pré-requisitos (uma vez)
 
