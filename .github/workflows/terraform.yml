@@ -34,7 +34,7 @@ jobs:
         run: terraform fmt -check -recursive
 
       - name: terraform init sem backend
-        run: terraform init -backend=false -input=false
+        run: terraform init -backend=false -input=false -lockfile=readonly
 
       - name: terraform validate
         run: terraform validate
@@ -82,7 +82,7 @@ jobs:
         env:
           TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
         run: |
-          terraform init -input=false \
+          terraform init -input=false -lockfile=readonly \
             -backend-config="bucket=$TF_STATE_BUCKET" \
             -backend-config="key=oficina-infra-db/${{ matrix.environment }}/terraform.tfstate" \
             -backend-config="region=$AWS_REGION" \
@@ -135,7 +135,7 @@ jobs:
         env:
           TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
         run: |
-          terraform init -input=false \
+          terraform init -input=false -lockfile=readonly \
             -backend-config="bucket=$TF_STATE_BUCKET" \
             -backend-config="key=oficina-infra-db/${{ github.event_name == 'workflow_dispatch' && inputs.environment || github.ref_name }}/terraform.tfstate" \
             -backend-config="region=$AWS_REGION" \
