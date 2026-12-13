@@ -41,6 +41,7 @@ PR `homolog` → `production` (apply em produção).
 | `aws_db_subnet_group` | Subnets da VPC padrão disponíveis no ambiente. |
 | `aws_db_instance.database` | PostgreSQL 16 de OS, privado (`publicly_accessible = false`), endereço Terraform preservado para manter o state legado. |
 | `aws_db_instance.billing` | PostgreSQL 16 separado e privado para Billing, com database e usuário próprios. |
+| `aws_db_instance.sonarqube` | PostgreSQL 16 separado, privado e exclusivo do SonarQube, com backup automático, armazenamento criptografado e proteção contra exclusão. |
 | State `oficina-infra-dynamo/<ambiente>` | Ownership separado das tabelas DynamoDB de Execution, evitando declarar os mesmos recursos em dois states. |
 
 ### Ownership e limites de isolamento
@@ -71,6 +72,13 @@ O backup automático do RDS usa a retenção do ambiente (`1` dia por padrão, `
 ser ensaiado, assim como seed de massa sintética para reconstrução do ambiente; não existe evidência de restore/seed
 nesta mudança. O desenho de PK/GSI/TTL, PITR das tabelas e respectivas permissões ficam no repositório
 `oficina-infra-dynamo`, onde o state atual já possui a tabela de estoque.
+
+A instância do SonarQube usa database e usuário próprios, não compartilha dados nem senha com os serviços de negócio,
+é privada na VPC e mantém backup automático de um dia no ambiente de homologação. Seu acesso continua limitado pela
+rede privada da VPC; políticas de security group por workload ficam pendentes das limitações de identidade do Lab.
+Configure a secret `SONAR_DB_PASSWORD` no Environment `homolog` dos repositórios `oficina-infra-db` e
+`oficina-infra-k8s` antes do plan/apply. Para produção, configure uma senha própria em `SONAR_DB_PASSWORD`
+nos Environments de produção dos dois repositórios.
 
 ### Pendências da issue #9
 
@@ -109,6 +117,7 @@ flowchart LR
 |---|---|---|
 | `environment` | — | `homolog` ou `production` (definida em `envs/*.tfvars`). |
 | `db_password` | — | **Sensível.** Vem de `TF_VAR_db_password`; nunca versionada. |
+| `sonar_db_password` | — | **Sensível.** Secret exclusivo para o PostgreSQL do SonarQube. |
 | `db_name` / `db_username` | `oficina` / `oficina_admin` | Database e usuário administrador de OS (nomes legados mantidos). |
 | `billing_db_name` / `billing_db_username` | `oficina_billing` / `billing_admin` | Database e usuário administrador de Billing. |
 | `billing_db_password` | `null` | **Sensível.** Use uma secret independente `BILLING_DB_PASSWORD` nos Environments; fallback temporário é `DB_PASSWORD`. |
@@ -116,7 +125,7 @@ flowchart LR
 | `backup_retention_period` | `1` (`7` em produção) | Dias de retenção de backup. |
 
 Outputs de OS legados permanecem (`db_endpoint`, `db_address`, `db_port`, `db_name`, `db_username`, URLs e SG).
-Novos outputs explícitos neste state: `os_db_*` e `billing_db_*`. Os nomes das tabelas (`execution_table_names`)
+Novos outputs explícitos neste state: `os_db_*`, `billing_db_*` e `sonarqube_db_*`. Os nomes das tabelas (`execution_table_names`)
 saem do state separado `oficina-infra-dynamo`. Os outputs mostram nomes e endereços, nunca senhas. Atualize os deploys
 das aplicações para consumir os outputs corretos antes de habilitar os serviços no ambiente.
 
@@ -131,7 +140,7 @@ estiver ausente ou pertencer a outro ambiente.
 
 1. Criar manualmente um bucket S3 (nome único) para o state, com versionamento habilitado.
 2. Criar os GitHub Environments `homolog` e `production` e configurar em cada um:
-   - **Secrets**: `DB_PASSWORD` e, em `production`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`. Homolog usa os secrets Organization `HOMOLOG_AWS_ACCESS_KEY_ID`, `HOMOLOG_AWS_SECRET_ACCESS_KEY` e `HOMOLOG_AWS_SESSION_TOKEN`, restritos aos quatro repositórios; expiram em ~4h.
+   - **Secrets**: `DB_PASSWORD`, `SONAR_DB_PASSWORD` nos Environments `homolog` (já configurada em `oficina-infra-db` e `oficina-infra-k8s`) e `production`, e `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` em `production`. Homolog usa os secrets Organization `HOMOLOG_AWS_ACCESS_KEY_ID`, `HOMOLOG_AWS_SECRET_ACCESS_KEY` e `HOMOLOG_AWS_SESSION_TOKEN`, restritos aos repositórios autorizados; expiram em ~4h.
    - **Variables**: `AWS_REGION` e `TF_STATE_BUCKET` já existem como variables da Organization. Variables de Environment com o mesmo nome têm precedência.
    - Configure as regras de aprovação do Environment conforme a política de promoção do time.
 
