@@ -66,6 +66,7 @@ jobs:
       AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
       TF_VAR_aws_region: ${{ vars.AWS_REGION || 'us-east-1' }}
       TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
+      TF_VAR_sonar_db_password: ${{ secrets.HOMOLOG_SONAR_DB_PASSWORD || secrets.SONAR_DB_PASSWORD }}
       TF_VAR_billing_db_password: ${{ secrets.BILLING_DB_PASSWORD || secrets.DB_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
@@ -84,6 +85,7 @@ jobs:
           test -n "$AWS_SECRET_ACCESS_KEY" || { echo "Credenciais AWS ausentes no Environment ${{ matrix.environment }}" >&2; exit 1; }
           test -n "$AWS_SESSION_TOKEN" || { echo "AWS_SESSION_TOKEN ausente no Environment ${{ matrix.environment }}" >&2; exit 1; }
           test -n "$TF_VAR_db_password" || { echo "DB_PASSWORD ausente no Environment ${{ matrix.environment }}" >&2; exit 1; }
+          test -n "$TF_VAR_sonar_db_password" || { echo "Secret do PostgreSQL SonarQube ausente" >&2; exit 1; }
 
       - name: terraform init
         env:
@@ -119,6 +121,7 @@ jobs:
       AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
       TF_VAR_aws_region: ${{ vars.AWS_REGION || 'us-east-1' }}
       TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
+      TF_VAR_sonar_db_password: ${{ (inputs.environment || github.ref_name) == 'homolog' && secrets.HOMOLOG_SONAR_DB_PASSWORD || secrets.SONAR_DB_PASSWORD }}
       TF_VAR_billing_db_password: ${{ secrets.BILLING_DB_PASSWORD || secrets.DB_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
@@ -137,6 +140,7 @@ jobs:
           test -n "$AWS_SECRET_ACCESS_KEY" || { echo "Credenciais AWS ausentes no Environment selecionado" >&2; exit 1; }
           test -n "$AWS_SESSION_TOKEN" || { echo "AWS_SESSION_TOKEN ausente no Environment selecionado" >&2; exit 1; }
           test -n "$TF_VAR_db_password" || { echo "DB_PASSWORD ausente no Environment selecionado" >&2; exit 1; }
+          test -n "$TF_VAR_sonar_db_password" || { echo "Secret do PostgreSQL SonarQube ausente" >&2; exit 1; }
 
       - name: terraform init
         env:

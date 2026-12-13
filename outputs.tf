@@ -107,3 +107,23 @@ output "billing_db_security_group_id" {
   description = "Security group exclusivo da instância PostgreSQL de Billing."
   value       = aws_security_group.billing_database.id
 }
+
+output "sonarqube_db_address" {
+  description = "Host do PostgreSQL privado e exclusivo do SonarQube."
+  value       = aws_db_instance.sonarqube.address
+}
+
+output "sonarqube_db_port" {
+  description = "Porta do PostgreSQL do SonarQube."
+  value       = aws_db_instance.sonarqube.port
+}
+
+output "sonarqube_db_name" {
+  description = "Database exclusivo do SonarQube."
+  value       = aws_db_instance.sonarqube.db_name
+}
+
+output "sonarqube_db_username" {
+  description = "Usuário administrador exclusivo do SonarQube."
+  value       = aws_db_instance.sonarqube.username
+}
