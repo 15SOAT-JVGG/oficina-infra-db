@@ -15,25 +15,49 @@ variable "environment" {
 }
 
 variable "db_name" {
-  description = "Nome do database criado na instância."
+  description = "Nome do database do serviço de OS, mantido para compatibilidade dos outputs existentes."
   type        = string
   default     = "oficina"
 }
 
 variable "db_username" {
-  description = "Usuário administrador do PostgreSQL."
+  description = "Usuário administrador do PostgreSQL do serviço de OS."
   type        = string
   default     = "oficina_admin"
 }
 
 variable "db_password" {
-  description = "Senha do usuário administrador. Fornecida via TF_VAR_db_password (secret DB_PASSWORD), nunca versionada."
+  description = "Senha do usuário administrador do PostgreSQL de OS. Fornecida via TF_VAR_db_password (secret DB_PASSWORD), nunca versionada."
   type        = string
   sensitive   = true
 
   validation {
     condition     = length(var.db_password) >= 8
     error_message = "A senha do banco deve ter pelo menos 8 caracteres."
+  }
+}
+
+variable "billing_db_name" {
+  description = "Nome do database PostgreSQL exclusivo do Billing."
+  type        = string
+  default     = "oficina_billing"
+}
+
+variable "billing_db_username" {
+  description = "Usuário administrador exclusivo da instância PostgreSQL de Billing."
+  type        = string
+  default     = "billing_admin"
+}
+
+variable "billing_db_password" {
+  description = "Senha exclusiva para Billing. Configure TF_VAR_billing_db_password em cada ambiente; o fallback mantém os planos antigos operacionais até essa secret ser criada."
+  type        = string
+  sensitive   = true
+  default     = null
+
+  validation {
+    condition     = var.billing_db_password == null || var.billing_db_password == "" || length(var.billing_db_password) >= 8
+    error_message = "A senha do banco de Billing deve ter pelo menos 8 caracteres."
   }
 }
 
