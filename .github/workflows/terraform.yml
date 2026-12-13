@@ -42,9 +42,16 @@ jobs:
   plan:
     name: Plan (${{ matrix.environment }})
     if: >-
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
+      (
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
+      ) ||
+      (
+        github.event_name == 'workflow_dispatch' &&
+        inputs.environment == 'homolog' &&
+        github.ref_name != 'homolog'
+      )
     needs: check
     runs-on: ubuntu-latest
     strategy:
@@ -59,7 +66,7 @@ jobs:
       AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
       TF_VAR_aws_region: ${{ vars.AWS_REGION || 'us-east-1' }}
       TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
-      TF_VAR_billing_db_password: ${{ secrets.BILLING_DB_PASSWORD }}
+      TF_VAR_billing_db_password: ${{ secrets.BILLING_DB_PASSWORD || secrets.DB_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -112,7 +119,7 @@ jobs:
       AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
       TF_VAR_aws_region: ${{ vars.AWS_REGION || 'us-east-1' }}
       TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
-      TF_VAR_billing_db_password: ${{ secrets.BILLING_DB_PASSWORD }}
+      TF_VAR_billing_db_password: ${{ secrets.BILLING_DB_PASSWORD || secrets.DB_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
