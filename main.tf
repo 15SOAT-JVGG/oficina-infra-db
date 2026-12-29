@@ -81,6 +81,8 @@ resource "aws_db_instance" "database" {
 # business databases. The password is distinct from DB_PASSWORD and enters
 # Terraform only through a GitHub Environment/Organization secret.
 resource "aws_db_instance" "sonarqube" {
+  count = var.enable_sonarqube ? 1 : 0
+
   identifier = "${local.name}-sonarqube"
 
   engine         = "postgres"

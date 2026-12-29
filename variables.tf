@@ -41,11 +41,18 @@ variable "sonar_db_password" {
   description = "Senha exclusiva do usuário RDS do SonarQube. Fornecida por secret, nunca versionada."
   type        = string
   sensitive   = true
+  default     = ""
 
   validation {
-    condition     = length(var.sonar_db_password) >= 16
+    condition     = !var.enable_sonarqube || length(var.sonar_db_password) >= 16
     error_message = "A senha do banco do SonarQube deve ter pelo menos 16 caracteres."
   }
+}
+
+variable "enable_sonarqube" {
+  description = "Cria o PostgreSQL do SonarQube. Desligado para economizar crédito; use o mesmo valor do oficina-infra-k8s."
+  type        = bool
+  default     = false
 }
 
 variable "sonar_db_instance_class" {
